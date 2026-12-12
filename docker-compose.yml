@@ -1,13 +1,37 @@
 services:
   app:
-    image: ghcr.io/basketikun/chatgpt2api:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chatgpt2api:latest
     container_name: chatgpt2api
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     volumes:
+      - /etc/localtime:/etc/localtime:ro
       - ./data:/app/data
-      - ./config.yaml:/app/config.yaml
+      - type: bind
+        source: ./config.yaml
+        target: /app/config.yaml
+        bind:
+          create_host_path: false
     environment:
       CHATGPT2API_AUTH_KEY: ${CHATGPT2API_AUTH_KEY:-}
       DATABASE_URL: ${DATABASE_URL:-}
+      TZ: Asia/Shanghai
+      # Go 版上游请求的代理地址由 config.yaml 的 proxy 配置项读取。
+      HTTP_PROXY: http://mihomo:7897
+      HTTPS_PROXY: http://mihomo:7897
+      ALL_PROXY: http://mihomo:7897
+      http_proxy: http://mihomo:7897
+      https_proxy: http://mihomo:7897
+      all_proxy: http://mihomo:7897
+      NO_PROXY: localhost,127.0.0.1,app,mihomo
+      no_proxy: localhost,127.0.0.1,app,mihomo
+    networks:
+      - proxy-net
+
+networks:
+  proxy-net:
+    external: true

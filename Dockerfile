@@ -1,15 +1,16 @@
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM golang:1.26-alpine AS build
 
-ARG TARGETOS
-ARG TARGETARCH
+# 使用阿里云镜像下载 Go 依赖，失败时回退到官方代理。
+ARG GOPROXY="https://mirrors.aliyun.com/goproxy/|https://proxy.golang.org|direct"
 
 WORKDIR /src
 
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY . .
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /chatgpt2api .
+COPY main.go ./
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -o /chatgpt2api .
 
 
 FROM alpine:3.22 AS app
@@ -19,11 +20,11 @@ RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 
 COPY --from=build /chatgpt2api ./
-COPY web ./web
+COPY web/index.html web/index.css web/index.js ./web/
 COPY VERSION ./
 COPY config.example.yaml ./config.yaml
 
-ENV PORT=80
+ENV PORT=80 TZ=Asia/Shanghai
 EXPOSE 80
 
 CMD ["./chatgpt2api"]
